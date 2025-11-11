@@ -56,41 +56,60 @@ class MySQLDatabase:
     
     def execute_query(self, query: str, params: Optional[tuple] = None) -> dict:
         """
-        执行 SQL 查询
+        执行 SQL 查询（仅支持只读操作）
         
         Args:
-            query: SQL 查询语句
+            query: SQL 查询语句（只允许 SELECT、SHOW、DESCRIBE、EXPLAIN 等只读操作）
             params: 查询参数（用于参数化查询）
         
         Returns:
             包含查询结果的字典
         """
+        # 只读操作白名单
+        ALLOWED_OPERATIONS = ['SELECT', 'SHOW', 'DESCRIBE', 'DESC', 'EXPLAIN']
+        
+        # 禁止的写操作黑名单
+        FORBIDDEN_OPERATIONS = [
+            'INSERT', 'UPDATE', 'DELETE', 'DROP', 'CREATE', 'ALTER', 
+            'TRUNCATE', 'RENAME', 'REPLACE', 'GRANT', 'REVOKE',
+            'CALL', 'EXECUTE', 'DO', 'LOAD', 'LOCK', 'UNLOCK'
+        ]
+        
+        # 检查查询类型
+        query_upper = query.strip().upper()
+        query_first_word = query_upper.split()[0] if query_upper else ''
+        
+        # 检查是否是禁止的操作
+        for forbidden in FORBIDDEN_OPERATIONS:
+            if query_first_word.startswith(forbidden):
+                return {
+                    'success': False,
+                    'error': f'禁止执行 {forbidden} 操作。此服务器仅支持只读查询。',
+                    'error_code': 'FORBIDDEN_OPERATION'
+                }
+        
+        # 检查是否是允许的操作
+        is_allowed = any(query_first_word.startswith(allowed) for allowed in ALLOWED_OPERATIONS)
+        
+        if not is_allowed:
+            return {
+                'success': False,
+                'error': f'不支持的查询类型。仅允许以下操作: {", ".join(ALLOWED_OPERATIONS)}',
+                'error_code': 'UNSUPPORTED_OPERATION'
+            }
+        
         connection = None
         try:
             connection = self.get_connection()
             with connection.cursor() as cursor:
                 cursor.execute(query, params)
-                
-                # 判断是否是 SELECT 查询
-                if query.strip().upper().startswith('SELECT') or \
-                   query.strip().upper().startswith('SHOW') or \
-                   query.strip().upper().startswith('DESCRIBE') or \
-                   query.strip().upper().startswith('DESC'):
-                    results = cursor.fetchall()
-                    return {
-                        'success': True,
-                        'data': results,
-                        'row_count': len(results),
-                        'columns': [desc[0] for desc in cursor.description] if cursor.description else []
-                    }
-                else:
-                    # 对于 INSERT, UPDATE, DELETE 等操作
-                    connection.commit()
-                    return {
-                        'success': True,
-                        'affected_rows': cursor.rowcount,
-                        'message': f'成功执行，影响 {cursor.rowcount} 行'
-                    }
+                results = cursor.fetchall()
+                return {
+                    'success': True,
+                    'data': results,
+                    'row_count': len(results),
+                    'columns': [desc[0] for desc in cursor.description] if cursor.description else []
+                }
         except pymysql.Error as e:
             return {
                 'success': False,
@@ -177,7 +196,7 @@ async def list_tools() -> list[Tool]:
     return [
         Tool(
             name="execute_query",
-            description="执行 SQL 查询语句。支持 SELECT、INSERT、UPDATE、DELETE 等操作。请确保查询语句安全，避免 SQL 注入。",
+            description="执行只读 SQL 查询语句。仅支持 SELECT、SHOW、DESCRIBE、EXPLAIN 等查询操作。不允许 INSERT、UPDATE、DELETE 等修改数据的操作。",
             inputSchema={
                 "type": "object",
                 "properties": {

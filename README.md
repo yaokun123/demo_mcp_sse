@@ -1,14 +1,23 @@
-# MySQL MCP 服务器
+# MySQL MCP 服务器（只读版本）
 
 这是一个用于 Cursor 的 MCP (Model Context Protocol) 服务器，允许 AI 直接查询您的 MySQL 数据库。
 
+## 🔒 安全特性
+
+**⚠️ 重要：此服务器仅支持只读操作！**
+
+- ✅ **允许**：SELECT、SHOW、DESCRIBE、EXPLAIN 等查询操作
+- ❌ **禁止**：INSERT、UPDATE、DELETE、DROP、CREATE、ALTER 等修改操作
+- 🛡️ 多层安全保护，确保数据安全
+
 ## 功能特性
 
-- 🔍 执行 SQL 查询
+- 🔍 执行 SQL 查询（仅只读）
 - 📊 查看数据库表结构
 - 📋 列出所有数据库和表
 - 🔒 安全的参数化查询
 - 📈 数据分析支持
+- 🛡️ 自动拦截所有写操作
 
 ## 安装步骤
 
